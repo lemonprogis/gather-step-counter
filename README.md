@@ -33,53 +33,79 @@ A small Node.js bot that counts how far people walk in your [Gather](https://gat
 
 \* A leaderboard asked for in global chat is posted to global chat. One asked for anywhere else, or within 30 seconds of the last global post, is sent to you privately.
 
-## Setup
+## Get started
 
-You need **Node.js 22 or newer** and access to the Gather space.
+### 1. Get a Gather API key
 
-1. **Get an API key.** Sign in to Gather as the account the bot should act as, then generate a key at <https://app.gather.town/apikeys>.
-   The bot's chat messages show up under this account's name, so a dedicated account (e.g. "Step Counter 👟") works best. That account needs to be able to enter the space.
+Sign in to Gather as the account the bot should act as, then generate a key at <https://app.gather.town/apikeys>.
 
-2. **Install.**
+The bot's chat messages show up under this account's name, so a dedicated account (e.g. "Step Counter 👟") works best. That account needs to be able to enter your space.
 
-   ```bash
-   git clone https://github.com/<you>/gather-steps-bot.git
-   cd gather-steps-bot
-   npm install
-   ```
+You'll also need your **space URL**, the address in your browser when you're in the space, e.g. `https://app.gather.town/app/aBcD1234efGH5678/My-Office`.
 
-3. **Configure.** Copy the template and fill in the two required values:
+### 2. Run the image
 
-   ```bash
-   cp .env.example .env
-   ```
+The bot is published as a Docker image for Intel/AMD and ARM: `ghcr.io/lemonprogis/gather-step-counter`. It only counts steps while it's running, so run it somewhere that stays on.
 
-   ```env
-   GATHER_API_KEY=your_api_key
-   GATHER_SPACE_ID=https://app.gather.town/app/aBcD1234efGH5678/My-Office
-   ```
+```bash
+docker run -d --name gather-steps --restart unless-stopped \
+  -e GATHER_API_KEY=your_api_key \
+  -e GATHER_SPACE_ID="https://app.gather.town/app/aBcD1234efGH5678/My-Office" \
+  -e TIMEZONE=America/New_York \
+  -v gather-steps-data:/app/data \
+  ghcr.io/lemonprogis/gather-step-counter:latest
+```
 
-   You can paste the space URL straight from your browser. The bot converts it to the `aBcD1234efGH5678\My-Office` form the API uses.
+- `TIMEZONE` sets when "today" resets. Use your team's zone; without it, the image uses UTC.
+- The `-v` volume keeps step counts across restarts and upgrades. Without it, counts are lost when the container is removed.
 
-4. **Run.**
+Run `docker logs -f gather-steps` and wait for `✅ Bot connected to Gather!`. Then walk a few tiles in your space and type `!steps` in chat.
 
-   ```bash
-   npm start
-   ```
+<details>
+<summary>Prefer Docker Compose?</summary>
 
-   When you see `✅ Bot connected to Gather!`, walk a few tiles and type `!steps` in chat.
+Save this as `compose.yaml`, put your settings in a `.env` file next to it (see [.env.example](.env.example)), then run `docker compose up -d`.
 
-`.env` and the `data/` folder are in `.gitignore`. Never commit your API key.
+```yaml
+services:
+  gather-steps:
+    image: ghcr.io/lemonprogis/gather-step-counter:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - gather-steps-data:/app/data
+
+volumes:
+  gather-steps-data:
+```
+
+To upgrade: `docker compose pull && docker compose up -d`.
+
+</details>
+
+### Upgrading
+
+```bash
+docker pull ghcr.io/lemonprogis/gather-step-counter:latest
+docker rm -f gather-steps
+# then run the same docker run command again: the counts stay in the volume
+```
+
+`:latest` is the newest release. Pin a version such as `:1` or `:1.0.0` if you'd rather upgrade on your own schedule.
+
+### Other container hosts
+
+On Fly.io, Render, Railway, Kubernetes and similar, run the same image with the same environment variables and a persistent volume mounted at `/app/data`. The container runs as a non-root user (UID 1000). If your host mounts volumes owned by root, give that user write access. Railway, for example, needs `RAILWAY_RUN_UID=0`.
 
 ## Configuration
 
-Set these in `.env` or as real environment variables (real environment variables win). Only the first two are required.
+Pass these to the container with `-e` or an env file (or put them in `.env` when running from source). Only the first two are required.
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `GATHER_API_KEY` | — | Your Gather API key |
 | `GATHER_SPACE_ID` | — | Space URL, or `id\Name` |
-| `TIMEZONE` | machine's zone | When "today" rolls over, as an IANA name like `America/New_York` |
+| `TIMEZONE` | `UTC` in the image, otherwise the machine's zone | When "today" rolls over, as an IANA name like `America/New_York` |
 | `DATA_FILE` | `data/steps.json` | Where counts are saved |
 | `MAX_STEP_DISTANCE` | `3` | A move longer than this many tiles counts as a teleport |
 | `COMMAND_PREFIX` | `!` | Change if `!` clashes with another bot |
@@ -87,30 +113,6 @@ Set these in `.env` or as real environment variables (real environment variables
 | `LEADERBOARD_COOLDOWN_SECONDS` | `30` | Minimum gap between leaderboards posted to global chat |
 | `RETAIN_DAYS` | `31` | Per-day history kept (minimum 7). All-time totals are never pruned |
 | `SAVE_INTERVAL_SECONDS` | `30` | How often counts are written to disk |
-
-## Keeping it running
-
-The bot only counts steps while it's running, so host it somewhere that stays on.
-
-**On a machine you control**, use [PM2](https://pm2.keymetrics.io/) to restart it after crashes and reboots:
-
-```bash
-npm install -g pm2
-pm2 start src/index.js --name gather-steps
-pm2 save && pm2 startup
-```
-
-**With Docker** (Railway, Fly.io, Render, a VPS, etc.), mount a volume at `/app/data` so counts survive redeploys:
-
-```bash
-docker build -t gather-steps-bot .
-docker run -d --restart unless-stopped \
-  --env-file .env \
-  -v gather-steps-data:/app/data \
-  gather-steps-bot
-```
-
-On hosts with ephemeral disks, always attach a persistent volume. Without one, counts reset on every deploy.
 
 ## How steps are counted
 
@@ -128,9 +130,22 @@ The bot's own account is never counted. Steps taken while the bot is offline are
 
 ## Development
 
+Running from source needs Node.js 22 or newer:
+
 ```bash
-npm test   # runs the test suite with Node's built-in test runner
+git clone https://github.com/lemonprogis/gather-step-counter.git
+cd gather-step-counter
+npm install
+cp .env.example .env   # then fill in GATHER_API_KEY and GATHER_SPACE_ID
+npm start
+npm test               # runs the test suite with Node's built-in test runner
 ```
+
+`.env` and the `data/` folder are in `.gitignore`. Never commit your API key.
+
+To build the image locally: `docker build -t gather-steps-bot .`
+
+`package.json` uses `overrides` to force patched versions of `protobufjs`, `axios`, `lodash` and `uuid`. The Gather client pins vulnerable ones. Recheck these when the Gather client gets a new release.
 
 | File | Purpose |
 | --- | --- |
@@ -143,6 +158,8 @@ npm test   # runs the test suite with Node's built-in test runner
 | `src/dates.js` | Time-zone-aware day keys |
 
 `bot.js` takes the Gather `Game` object as a parameter, so `test/bot.test.js` can drive it with a fake. No network or API key is needed to run the tests.
+
+Maintainers: see [docs/releasing.md](docs/releasing.md) for publishing the image.
 
 ### Ideas for contributions
 

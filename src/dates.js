@@ -13,13 +13,17 @@ function assertValidTimeZone(timeZone) {
  * team's midnight, not the server's.
  */
 function dayKey(date, timeZone) {
-  // en-CA formats dates as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
+  // Assembled from parts rather than relying on a locale's date format: some
+  // Node builds (e.g. Alpine's) ship English-only locale data, where locales
+  // like en-CA silently fall back to en-US's MM/DD/YYYY.
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(date);
+  }).formatToParts(date);
+  const get = (type) => parts.find((p) => p.type === type).value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 /** The day key `days` days before `key` (pure calendar arithmetic, no DST surprises). */
