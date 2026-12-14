@@ -34,3 +34,15 @@ docker pull ghcr.io/lemonprogis/gather-step-counter:latest
 
 - The image is built on `alpine:3.25` with Alpine's Node.js package, so the Node version follows Alpine (currently Node 26). When moving to a newer Alpine, update both `FROM` lines in the `Dockerfile` and the Node version in `docker.yml`'s test job.
 - Run `npm audit --omit=dev`. If the Gather client still pins vulnerable dependencies, update the `overrides` in `package.json`.
+
+## Workflow action pins
+
+Every action the workflows use is pinned to an exact commit in `.github/workflows/actions.lock` ([GitHub docs](https://docs.github.com/actions/concepts/security/workflow-dependency-lockfiles)). The **lockfile** workflow fails any PR where the lockfile is out of date.
+
+- Dependabot proposes action updates weekly, 7 days after each release, and updates the lockfile in the same PR.
+- If you change a `uses:` line yourself, relock and commit the result:
+
+  ```bash
+  gh extension install github/gh-actions-lock --pin v0.5.1   # once
+  gh actions-lock
+  ```
