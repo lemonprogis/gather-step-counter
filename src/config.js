@@ -47,7 +47,9 @@ function intFrom(env, name, fallback, { min = 0 } = {}) {
 function loadConfig(env = process.env) {
   const missing = ["GATHER_API_KEY", "GATHER_SPACE_ID"].filter((k) => !env[k]);
   if (missing.length > 0) {
-    throw new Error(`Missing ${missing.join(" and ")}. Copy .env.example to .env and fill it in.`);
+    throw new Error(
+      `Missing ${missing.join(" and ")}. Set them as environment variables, or copy .env.example to .env and fill it in.`,
+    );
   }
 
   const timeZone = env.TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
