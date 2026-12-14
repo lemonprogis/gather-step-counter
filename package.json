@@ -1,0 +1,25 @@
+{
+  "name": "gather-steps-bot",
+  "version": "1.0.0",
+  "description": "A step counter and leaderboard bot for Gather Town. Counts the tiles teammates walk and answers !steps and !leaderboard in chat.",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "gather",
+    "gather-town",
+    "bot",
+    "steps",
+    "leaderboard"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@gathertown/gather-game-client": "^43.0.1"
+  }
+}
